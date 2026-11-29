@@ -535,12 +535,13 @@ function viewHome() {
       <details class="vs-full" data-form="${p.reco}"><summary>${sc.good}점을 받은 네 칸 전체 보기</summary><p class="vs-form" style="margin:6px 0 10px;font-size:.92em">이 예시는 ${formTag(p.reco, 'sm')}으로 말했어요.</p><ol>${FORMS[p.reco].slots.map((x, i) => `<li class="${i === sc.ex.hi ? 'hi' : ''}"><b><span class="vs-code" style="display:inline-block;min-width:1.3em;font-weight:800;letter-spacing:.02em">${FORMS[p.reco].code[i]}</span>${x.title}</b>${esc(sc.ex.slots[i])}</li>`).join('')}</ol></details>`)}
   </div>
   <div class="cta-dock">
+    <button class="btn cta quick-main" data-act="startQ"><small>바로 연습</small><b>${esc(p.cta)}</b></button>
+    <p class="tri-h">1분 사용설명서</p>
     <div class="guide-tri" role="group" aria-label="1분 사용설명서">
       <button class="btn cta guide-btn alt" data-act="openGuideListen"><span class="pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></span><span class="gl"><small>1분 사용설명서</small><b>① 보고 듣기</b></span></button>
       <button class="btn cta guide-btn alt" data-act="openGuide" data-v="learn"><span class="pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 7h14M5 12h10M5 17h7"/></svg></span><span class="gl"><small>1분 사용설명서</small><b>② 익히기 편</b></span></button>
       <button class="btn cta guide-btn alt" data-act="openGuide" data-v="level"><span class="pl" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 7h14M5 12h10M5 17h7"/></svg></span><span class="gl"><small>1분 사용설명서</small><b>③ 칸 늘리기 편</b></span></button>
     </div>
-    <button class="btn quick" data-act="startQ">바로 연습: ${esc(p.cta)}</button>
   </div>
   <p class="free">${first ? '무료, 가입 없이 바로 시작해요' : st > 1 ? `연속 ${st}일째 연습 중이에요` : '하루 1분이면 충분해요'}</p>`;
 }
@@ -591,6 +592,21 @@ function viewForms() {
 }
 
 /* 3 재기 — 2단계에서 '재기로 넘기기'를 누른 답을 다섯저울로 잰다 */
+// 결과 맨 위 한 줄 요약: 잘한 점 하나 + 고칠 곳 하나
+function resultSummary(r) {
+  const F = FORMS[r.form], B = r.base, W = WEIGHT[r.form], defs = SLOTDEFS[r.form], st = r.stage && r.stage < 4 ? r.stage : 4;
+  const okSlots = F.slots.map((x, i) => i).filter(i => i < st && B.role[i] >= 10);
+  const best = SCALES.filter(x => (r.scores[x.id] || 0) >= 2).sort((a, b) => r.pts[b.id] / W[b.id] - r.pts[a.id] / W[a.id])[0];
+  const good = best ? `<b>${best.name}</b> 저울을 채웠어요. “${esc(best.q)}”라는 의심을 풀었어요.`
+    : okSlots.length ? `<b>${okSlots.map(i => F.slots[i].title).join(', ')}</b> 칸이 제 역할을 했어요.` : '끝까지 말해 본 것부터가 시작이에요.';
+  const miss = F.slots.map((x, i) => i).filter(i => i < st && B.role[i] < 10)[0];
+  const wk = SCALES.find(x => x.id === r.weakest);
+  const fix = miss != null ? `<b>${F.slots[miss].key} ${F.slots[miss].title}</b> 칸: ${esc(defs[miss].hint)}`
+    : B.answer < 10 ? '첫 칸에서 <b>질문의 단어</b>로 바로 답해 보세요.'
+    : st < 4 ? `이제 <b>${F.slots[st].key} ${F.slots[st].title}</b> 칸을 더해 보세요.`
+    : wk ? `<b>${wk.name}</b> 저울: ${esc(r.why[wk.id] || wk.q)}` : '';
+  return { good, fix, st, ok: okSlots.length };
+}
 function resultBlock(r) {
   if (r.v !== 2 || !r.base) r = S.ui.result = Object.assign({}, r, scoreAnswer(r.form, r.slots, r.q));
   const F = FORMS[r.form], sel = S.ui.selScale || r.weakest, W = WEIGHT[r.form], g = grade(r.total), B = r.base;
@@ -602,8 +618,14 @@ function resultBlock(r) {
   <section class="result" data-form="${r.form}">
     <div class="r-head">${formTag(r.form)}<span class="r-date">${d.getMonth() + 1}월 ${d.getDate()}일에 한 말</span></div>
     <p class="r-q">“${esc(r.q && r.q.q || '')}”</p>
-    <div class="total"><img src="${CH(g[3])}" alt="" class="pop"><div><div class="n">${r.total}<small> / 100</small></div><div class="grade">${g[1]}</div><div class="small muted">${g[2]}</div></div></div>
-    ${r.stage && r.stage < 4 ? `<div class="stage-next"><p><b>${['', '', '두', '세'][r.stage]} 칸 ${FORMS[r.form].slots.slice(0, r.stage).map(x => x.key).join('')}</b>까지 쟀어요. 칸 늘리기 연습이라 네 칸 점수는 낮게 나와도 괜찮아요.</p><button class="btn" data-act="stageUp">한 칸 더: ${FORMS[r.form].slots.slice(0, r.stage + 1).map(x => x.key).join('')} 말하기</button></div>` : ''}
+    ${(() => { const Z = resultSummary(r), staged = Z.st < 4, full = staged && Z.ok === Z.st;
+      return `${staged
+        ? `<div class="total"><img src="${CH(full ? 'joy' : 'think')}" alt="" class="pop"><div><div class="n st">${['', '', '두', '세'][Z.st]} 칸 중 ${Z.ok}칸<small> 성공</small></div><div class="grade">${full ? '이 단계 통과!' : '한 번만 더 다듬어요'}</div><div class="small muted">칸 늘리기 연습 · ${F.slots.slice(0, Z.st).map(x => x.key).join('')}</div></div></div>`
+        : `<div class="total"><img src="${CH(g[3])}" alt="" class="pop"><div><div class="n">${r.total}<small> / 100</small></div><div class="grade">${g[1]}</div><div class="small muted">${g[2]}</div></div></div>`}
+      <div class="rsum"><p class="rs-g"><span>잘한 점</span>${Z.good}</p>${Z.fix ? `<p class="rs-f"><span>고칠 곳</span>${Z.fix}</p>` : ''}</div>
+      ${staged ? `<div class="stage-next">${full ? '' : `<button class="btn ghost mb8" data-act="retry">이 칸 고쳐 말하기</button>`}<button class="btn" data-act="stageUp">한 칸 더: ${F.slots.slice(0, Z.st + 1).map(x => x.key).join('')} 말하기</button></div>` : ''}
+      <button class="rdet-btn" data-act="resDetail" aria-expanded="${!!S.ui.resDetail}">${S.ui.resDetail ? '점수 자세히 닫기' : `점수 자세히 보기${staged ? ` (네 칸 기준 ${r.total}/100)` : ''}`}</button>`; })()}
+    ${S.ui.resDetail ? `
     <div class="split"><span class="sp-s"><b>${r.bonus}</b>/30 다섯저울</span><span>+</span><span class="sp-b"><b>${B.total}</b>/70 기본 논리 점수</span></div>
     ${better ? `<div class="better"><p><b>이 답은 ${better.slots.map(x => x.title).join('-')} 짜임이라 ${better.label}에 더 잘 맞아요.</b> 같은 네 칸을 ${better.label}으로 다시 재 볼 수 있어요.</p><button class="btn ghost sm" data-act="rescoreAs" data-v="${r.better}">${better.label}로 다시 재기</button></div>` : ''}
     <div class="rbox rb-s">
@@ -624,7 +646,7 @@ function resultBlock(r) {
     ${(() => { const ex = FORM_EX[whoId()] && FORM_EX[whoId()][r.form]; if (!ex) return ''; return `<details class="perfect"${r.total >= 100 ? '' : ''}><summary><span>더 높은 점수 예시 보기</span><small>${F.label} · ${esc(persona().label)}</small></summary>
       <p class="pf-note">다섯저울과 기본 논리를 고르게 채운 답이에요. 숫자, 버린 대안, 전과 후, 다음 행동이 어느 칸에 들어가는지 내 답과 비교해 보세요.</p>
       <ol class="pf">${F.slots.map((x, i) => `<li><span class="k" style="${roleBg(r.form, i)};color:#fff">${x.key}</span><div><b>${x.title}</b><p>${markNums(ex[i])}</p></div></li>`).join('')}</ol></details>`; })()}
-    <p class="scope">다섯저울은 듣는 사람이 속으로 던질 <b>다섯 가지 의심</b>을 내 답이 미리 풀어 주는지 재고, ${F.label}에 중요한 저울일수록 점수가 커요. 기본 논리 점수는 ${F.label}의 네 칸이 제 역할을 하는지 봐요.</p>
+    <p class="scope">다섯저울은 듣는 사람이 속으로 던질 <b>다섯 가지 의심</b>을 내 답이 미리 풀어 주는지 재고, ${F.label}에 중요한 저울일수록 점수가 커요. 기본 논리 점수는 ${F.label}의 네 칸이 제 역할을 하는지 봐요.</p>` : ''}
     <p class="scope">점수는 말의 짜임을 돌아보는 <b>참고 자료</b>예요. 점수가 높다고 사실이 참인 건 아니고, 낮다고 생각의 가치가 없는 것도 아니에요. 근거가 맞는지, 실제로 해낼 수 있는지 한 번 더 따져 보세요.</p>
   </section>
   <div class="grid2 actions"><button class="btn ghost" data-act="retry">고쳐 말하기</button><button class="btn" data-act="newQuestion">새 질문으로</button></div>
@@ -1017,6 +1039,7 @@ const ACT = {
   stage: v => { readSlotsFromDom(); S.ui.speak.stage = clamp(+v, 2, 4); render(); },
   stageUp: () => { const r = S.ui.result; if (!r) return; S.ui.speak = Object.assign({}, S.ui.speak, { form: r.form, q: r.q, slots: r.slots.slice(), stage: Math.min(4, (r.stage || 4) + 1) }); S.ui.formPicked = true; go('speak'); window.scrollTo(0, 0); },
   rescoreAs: v => { const r = S.ui.result; if (!r) return; S.ui.speak = Object.assign({}, S.ui.speak, { form: v, q: r.q, slots: r.slots.slice() }); saveScore(v, r.slots, r.q); },
+  resDetail: () => { S.ui.resDetail = !S.ui.resDetail; render(); },
   selScale: v => { S.ui.selScale = S.ui.selScale === v ? null : v; render(); },
   retry: () => { const r = S.ui.result; S.ui.speak = Object.assign({}, S.ui.speak, { form: r.form, q: r.q, slots: r.slots.slice() }); S.ui.formPicked = true; go('speak'); window.scrollTo(0, 0); },
   newQuestion: () => { S.ui.qIndex++; newSession(currentQ()); },
